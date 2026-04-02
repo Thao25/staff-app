@@ -21,13 +21,25 @@ export default function KitchenScreen({ route, navigation }) {
   // Hàm lấy danh sách đơn hàng
   const fetchOrders = async () => {
     try {
-      console.log("Fetching orders for role:", role);
-      // Gọi API lấy đơn hàng (truyền role để lọc thô ở BE)
+      setLoading(true);
       const res = await api.get(`/orders/staff?role=${role}`);
 
       if (res.data) {
-        setOrders(res.data);
-        console.log("Fetched orders:", res.data);
+        const allOrders = res.data.data;
+
+        // LỌC NGAY TẠI ĐÂY: Chỉ giữ lại những đơn hàng có món CHƯA HOÀN THÀNH
+        const activeOrders = allOrders.filter((order) => {
+          // Kiểm tra xem trong đơn này có món nào thuộc khu vực (role)
+          // và có trạng thái là Chờ hoặc Đang làm không
+          const itemsNeedToWork = order.ChiTietMon.filter(
+            (i) => i.TrangThaiMon === "ChoBep" || i.TrangThaiMon === "DangLam",
+          );
+
+          // Nếu đơn này có ít nhất 1 món cần làm thì mới giữ lại đơn này
+          return itemsNeedToWork.length > 0;
+        });
+
+        setOrders(activeOrders);
       }
     } catch (error) {
       console.error("Lỗi fetch orders:", error);
@@ -50,24 +62,46 @@ export default function KitchenScreen({ route, navigation }) {
   // Hàm cập nhật trạng thái (Bắt đầu làm / Hoàn thành)
   const handleUpdateStatus = async (orderId, newStatus) => {
     try {
-      const res = await api.put(`/staff/${orderId}`, {
+      console.log(`🚀 Đang cập nhật đơn ${orderId} sang ${newStatus}`);
+      const res = await api.put(`/orders/staff/${orderId}`, {
         role: role,
         newStatus: newStatus,
       });
       if (res.data.message === 0) {
+        console.log("✅ Đã cập nhật trạng thái:", res.data);
+        Alert.alert("Thành công", "Đã cập nhật trạng thái món!");
         fetchOrders(); // Tải lại danh sách
       }
     } catch (error) {
-      Alert.alert("Lỗi", "Không thể cập nhật trạng thái");
+      console.error(
+        "❌ Lỗi cập nhật trạng thái:",
+        error.response?.data || error.message,
+      );
+      Alert.alert("Lỗi", "Không thể kết nối với máy chủ để cập nhật");
     }
   };
 
   const renderOrderItem = ({ item }) => {
+    // console.log("Món ăn đầu tiên:", item.ChiTietMon[0]);
     // Lọc lại lần nữa ở Mobile để chắc chắn chỉ hiện món của khu vực mình
+    // const myItems = item.ChiTietMon.filter(
+    //   (i) => i.FoodId?.KhuVucCheBien === role,
+    // );
+    // console.log(`So sánh: ${khuVucMon} với ${role}`);
+    // const myItems = item.ChiTietMon.filter((i) => {
+    //   // Nếu FoodId là object đã populate
+    //   if (typeof i.FoodId === "object" && i.FoodId !== null) {
+    //     return i.FoodId.KhuVucCheBien === role;
+    //   }
+    //   // Nếu Backend chưa kịp populate, ta tạm thời hiện tất cả để test UI
+    //   return true;
+    // });
     const myItems = item.ChiTietMon.filter(
-      (i) => i.FoodId?.KhuVucCheBien === role,
+      (i) => i.TrangThaiMon === "ChoBep" || i.TrangThaiMon === "DangLam",
     );
     if (myItems.length === 0) return null;
+    // const myItems = item.ChiTietMon;
+    // if (myItems.length === 0) return null;
 
     const hasWaiting = myItems.some((i) => i.TrangThaiMon === "ChoBep");
     const hasProcessing = myItems.some((i) => i.TrangThaiMon === "DangLam");
