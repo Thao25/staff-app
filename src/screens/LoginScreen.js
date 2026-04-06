@@ -21,7 +21,6 @@ export default function LoginScreen({ navigation }) {
       return Alert.alert("Lỗi", "Vui lòng nhập đủ thông tin");
     setLoading(true);
     try {
-      // Giả sử API login của bạn trả về: { success: true, user: { HoTen, Role, Username } }
       const res = await api.post("/users/login", {
         username: username,
         password: password,
@@ -30,7 +29,6 @@ export default function LoginScreen({ navigation }) {
       const user = res.data.data;
       await AsyncStorage.setItem("STAFF_INFO", JSON.stringify(user));
 
-      // Phân luồng dựa trên Role
       if (["Bep", "Bar"].includes(user.Role)) {
         navigation.replace("Kitchen", { role: user.Role });
       } else if (user.Role === "PhucVu") {

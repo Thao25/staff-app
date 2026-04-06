@@ -6,6 +6,9 @@ import { createStackNavigator } from "@react-navigation/stack";
 import LoginScreen from "./src/screens/LoginScreen";
 import KitchenScreen from "./src/screens/KitchenScreen";
 import ServerScreen from "./src/screens/ServerScreen";
+import HistoryScreen from "./src/screens/HistoryScreen";
+import TableMapScreen from "./src/screens/TableMapScreen";
+import Login from "./src/screens/login";
 const Stack = createStackNavigator();
 
 export default function App() {
@@ -20,6 +23,15 @@ export default function App() {
 
         {/* Màn hình cho Phục vụ */}
         <Stack.Screen name="Server" component={ServerScreen} />
+
+        {/*Man hình lịch sử đơn hàng */}
+        <Stack.Screen name="History" component={HistoryScreen} />
+
+        {/*Màn hình sơ đồ bàn */}
+        <Stack.Screen name="TableMap" component={TableMapScreen} />
+
+        {/*Màn hình login mới*/}
+        <Stack.Screen name="LoginNew" component={Login} />
       </Stack.Navigator>
     </NavigationContainer>
   );

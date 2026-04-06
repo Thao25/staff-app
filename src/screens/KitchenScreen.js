@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { ChefHat, Play, CheckCircle, Clock } from "lucide-react-native";
 import api from "../api/axios";
+import { LogOut } from "lucide-react-native/icons";
 
 export default function KitchenScreen({ route, navigation }) {
   const { role } = route.params;
@@ -26,16 +27,10 @@ export default function KitchenScreen({ route, navigation }) {
 
       if (res.data) {
         const allOrders = res.data.data;
-
-        // LỌC NGAY TẠI ĐÂY: Chỉ giữ lại những đơn hàng có món CHƯA HOÀN THÀNH
         const activeOrders = allOrders.filter((order) => {
-          // Kiểm tra xem trong đơn này có món nào thuộc khu vực (role)
-          // và có trạng thái là Chờ hoặc Đang làm không
           const itemsNeedToWork = order.ChiTietMon.filter(
             (i) => i.TrangThaiMon === "ChoBep" || i.TrangThaiMon === "DangLam",
           );
-
-          // Nếu đơn này có ít nhất 1 món cần làm thì mới giữ lại đơn này
           return itemsNeedToWork.length > 0;
         });
 
@@ -70,7 +65,7 @@ export default function KitchenScreen({ route, navigation }) {
       if (res.data.message === 0) {
         console.log("✅ Đã cập nhật trạng thái:", res.data);
         Alert.alert("Thành công", "Đã cập nhật trạng thái món!");
-        fetchOrders(); // Tải lại danh sách
+        fetchOrders();
       }
     } catch (error) {
       console.error(
@@ -82,26 +77,10 @@ export default function KitchenScreen({ route, navigation }) {
   };
 
   const renderOrderItem = ({ item }) => {
-    // console.log("Món ăn đầu tiên:", item.ChiTietMon[0]);
-    // Lọc lại lần nữa ở Mobile để chắc chắn chỉ hiện món của khu vực mình
-    // const myItems = item.ChiTietMon.filter(
-    //   (i) => i.FoodId?.KhuVucCheBien === role,
-    // );
-    // console.log(`So sánh: ${khuVucMon} với ${role}`);
-    // const myItems = item.ChiTietMon.filter((i) => {
-    //   // Nếu FoodId là object đã populate
-    //   if (typeof i.FoodId === "object" && i.FoodId !== null) {
-    //     return i.FoodId.KhuVucCheBien === role;
-    //   }
-    //   // Nếu Backend chưa kịp populate, ta tạm thời hiện tất cả để test UI
-    //   return true;
-    // });
     const myItems = item.ChiTietMon.filter(
       (i) => i.TrangThaiMon === "ChoBep" || i.TrangThaiMon === "DangLam",
     );
     if (myItems.length === 0) return null;
-    // const myItems = item.ChiTietMon;
-    // if (myItems.length === 0) return null;
 
     const hasWaiting = myItems.some((i) => i.TrangThaiMon === "ChoBep");
     const hasProcessing = myItems.some((i) => i.TrangThaiMon === "DangLam");
@@ -183,7 +162,7 @@ export default function KitchenScreen({ route, navigation }) {
           {role === "Bep" ? "NHÀ BẾP" : "QUẦY BAR"}
         </Text>
         <TouchableOpacity onPress={() => navigation.replace("Login")}>
-          <Text style={{ color: "#94A3B8", fontWeight: "bold" }}>Thoát</Text>
+          <LogOut size={20} color="#f73d1c" />
         </TouchableOpacity>
       </View>
 

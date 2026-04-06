@@ -8,13 +8,14 @@ import {
   ActivityIndicator,
   RefreshControl,
   Alert,
+  StatusBar,
 } from "react-native";
 import {
   Bell,
   CheckCircle2,
   Navigation,
-  Clock,
   LogOut,
+  MoreVertical,
 } from "lucide-react-native";
 import api from "../api/axios";
 
@@ -23,21 +24,23 @@ export default function ServerScreen({ navigation }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
+  const totalReadyToServe = orders.reduce((sum, order) => {
+    const readyItems = order.ChiTietMon.filter(
+      (i) => i.TrangThaiMon === "DaXong",
+    );
+    return sum + readyItems.length;
+  }, 0);
+
   const fetchOrders = async () => {
     try {
-      // Gọi API với role PhucVu để lấy tất cả món của các bàn
       const res = await api.get("/orders/staff?role=PhucVu");
       if (res.data && res.data.success) {
         const allOrders = res.data.data;
-
-        // LỌC: Chỉ hiện những bàn có món "Đã xong" (cần bưng) hoặc "Đang làm" (để theo dõi)
-        // Những món "DaRaMon" (đã phục vụ rồi) sẽ ẩn đi
         const activeOrders = allOrders.filter((order) =>
           order.ChiTietMon.some((item) =>
             ["DaXong", "DangLam", "ChoBep"].includes(item.TrangThaiMon),
           ),
         );
-
         setOrders(activeOrders);
       }
     } catch (error) {
@@ -50,6 +53,8 @@ export default function ServerScreen({ navigation }) {
 
   useEffect(() => {
     fetchOrders();
+    const interval = setInterval(fetchOrders, 15000);
+    return () => clearInterval(interval);
   }, []);
 
   const onRefresh = useCallback(() => {
@@ -57,24 +62,34 @@ export default function ServerScreen({ navigation }) {
     fetchOrders();
   }, []);
 
-  // Hàm xác nhận đã bưng món ra bàn
   const handleConfirmServed = async (orderId, foodIdInOrder) => {
     try {
-      // Gọi API cập nhật trạng thái món thành "DaRaMon"
-      // Bạn có thể dùng chung API update-status hoặc tạo route /serve riêng
       const res = await api.put(`/orders/serve/${orderId}`, {
-        itemId: foodIdInOrder, // ID của món cụ thể trong đơn
+        itemId: foodIdInOrder,
         role: "PhucVu",
       });
 
-      if (res.data.message === 0) {
+      if (res.data.message === 0 || res.data.success) {
         fetchOrders();
-        Alert.alert("Thành công", "Đã bưng món ra bàn");
         console.log(`✅ Đã bưng món ${foodIdInOrder} ra bàn`);
       }
     } catch (error) {
       Alert.alert("Lỗi", "Không thể cập nhật trạng thái phục vụ");
     }
+  };
+  const openOptionMenu = () => {
+    Alert.alert("Tùy chọn", "Chọn chức năng thực hiện", [
+      {
+        text: "📊 Lịch sử đơn hàng",
+        onPress: () => navigation.navigate("TableMap"),
+      },
+      {
+        text: "🚪 Đăng xuất",
+        onPress: () => navigation.replace("Login"),
+        style: "destructive",
+      },
+      { text: "Hủy", style: "cancel" },
+    ]);
   };
 
   const renderOrderItem = ({ item }) => {
@@ -89,14 +104,12 @@ export default function ServerScreen({ navigation }) {
       <View style={styles.card}>
         <View style={styles.cardHeader}>
           <View>
-            <Text style={styles.tableText}>
-              {item.BanId?.SoBan || "Bàn ẩn"}
-            </Text>
+            <Text style={styles.tableText}>{item.BanId?.SoBan}</Text>
             <Text style={styles.areaText}>{item.BanId?.KhuVuc}</Text>
           </View>
           {itemsToServe.length > 0 && (
             <View style={styles.readyBadge}>
-              <Bell size={16} color="#FFF" />
+              <Bell size={14} color="#FFF" />
               <Text style={styles.readyText}>
                 {itemsToServe.length} MÓN SẴN SÀNG
               </Text>
@@ -106,10 +119,8 @@ export default function ServerScreen({ navigation }) {
 
         <View style={styles.divider} />
 
-        {/* Danh sách món ĐÃ XONG - Cần bưng ngay */}
-        {itemsToServe.map((food, index) => (
+        {itemsToServe.map((food) => (
           <TouchableOpacity
-            // key={`ready-${index}`}
             key={food._id}
             style={styles.foodRowReady}
             onPress={() => handleConfirmServed(item._id, food._id)}
@@ -124,12 +135,11 @@ export default function ServerScreen({ navigation }) {
           </TouchableOpacity>
         ))}
 
-        {/* Danh sách món ĐANG CHỜ - Chỉ để theo dõi */}
         {itemsPending.length > 0 && (
           <View style={styles.pendingSection}>
             <Text style={styles.pendingTitle}>Đang chế biến...</Text>
             {itemsPending.map((food, index) => (
-              <Text key={`pending-${index}`} style={styles.foodNamePending}>
+              <Text key={index} style={styles.foodNamePending}>
                 • {food.SoLuong}x {food.TenMon?.vi || food.TenMon} (
                 {food.TrangThaiMon === "DangLam" ? "🔥" : "⏳"})
               </Text>
@@ -142,18 +152,39 @@ export default function ServerScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
+      <StatusBar barStyle="light-content" />
+
+      {/* HEADER  */}
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <Navigation color="#3B82F6" size={28} />
+          <Navigation color="#FFF" size={24} />
           <Text style={styles.headerTitle}>PHỤC VỤ</Text>
         </View>
-        <TouchableOpacity onPress={() => navigation.replace("Login")}>
-          <LogOut color="#94A3B8" size={24} />
-        </TouchableOpacity>
+
+        <View style={styles.headerRight}>
+          {/* Chuông thông báo với Badge đỏ */}
+          <TouchableOpacity style={styles.iconBtn} onPress={onRefresh}>
+            <Bell color="#FFF" size={24} />
+            {totalReadyToServe > 0 && (
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>{totalReadyToServe}</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+
+          {/* Menu 3 chấm */}
+          <TouchableOpacity style={styles.iconBtn} onPress={openOptionMenu}>
+            <MoreVertical color="#FFF" size={24} />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {loading ? (
-        <ActivityIndicator style={{ marginTop: 50 }} color="#3B82F6" />
+        <ActivityIndicator
+          style={{ marginTop: 50 }}
+          color="#3B82F6"
+          size="large"
+        />
       ) : (
         <FlatList
           data={orders}
@@ -166,9 +197,7 @@ export default function ServerScreen({ navigation }) {
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <CheckCircle2 color="#CBD5E1" size={80} />
-              <Text style={styles.emptyText}>
-                Tất cả các bàn đã được phục vụ xong!
-              </Text>
+              <Text style={styles.emptyText}>Tất cả đã phục vụ xong!</Text>
             </View>
           }
         />
@@ -180,21 +209,41 @@ export default function ServerScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#F8FAFC" },
   header: {
-    padding: 20,
-    paddingTop: 50,
-    backgroundColor: "#FFF",
+    paddingTop: 40,
+    paddingBottom: 10,
+    paddingHorizontal: 20,
+    backgroundColor: "#3B82F6",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    elevation: 2,
+    // borderBottomLeftRadius: 20,
+    // borderBottomRightRadius: 20,
+    elevation: 5,
   },
-  headerLeft: { flexDirection: "row", alignItems: "center" },
-  headerTitle: {
-    fontSize: 22,
-    fontWeight: "900",
-    color: "#1E293B",
-    marginLeft: 10,
+  headerLeft: { flexDirection: "row", alignItems: "center", gap: 8 },
+  headerTitle: { fontSize: 20, fontWeight: "900", color: "#FFF" },
+  headerRight: { flexDirection: "row", alignItems: "center", gap: 10 },
+  iconBtn: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
   },
+  badge: {
+    position: "absolute",
+    top: 2,
+    right: 2,
+    backgroundColor: "#EF4444",
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 2,
+    borderColor: "#3B82F6",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badgeText: { color: "#FFF", fontSize: 9, fontWeight: "bold" },
+
   card: {
     backgroundColor: "#FFF",
     borderRadius: 20,
@@ -209,17 +258,17 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "flex-start",
   },
-  tableText: { fontSize: 22, fontWeight: "900", color: "#1E293B" },
+  tableText: { fontSize: 18, fontWeight: "900", color: "#1E293B" },
   areaText: { color: "#64748B", fontWeight: "bold" },
   readyBadge: {
     backgroundColor: "#22C55E",
     flexDirection: "row",
-    padding: 8,
-    borderRadius: 12,
+    padding: 6,
+    borderRadius: 10,
     alignItems: "center",
-    gap: 5,
+    gap: 4,
   },
-  readyText: { color: "#FFF", fontSize: 11, fontWeight: "bold" },
+  readyText: { color: "#FFF", fontSize: 10, fontWeight: "bold" },
   divider: { height: 1, backgroundColor: "#F1F5F9", marginVertical: 12 },
   foodRowReady: {
     flexDirection: "row",
