@@ -4,6 +4,7 @@ import { createStackNavigator } from "@react-navigation/stack";
 
 // Import các màn hình
 import LoginScreen from "./src/screens/LoginScreen";
+import LoginNewScreen from "./src/screens/login_new";
 import KitchenScreen from "./src/screens/KitchenScreen";
 import ServerScreen from "./src/screens/ServerScreen";
 import HistoryScreen from "./src/screens/HistoryScreen";
@@ -15,8 +16,10 @@ export default function App() {
   return (
     <NavigationContainer>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
+        {/*Màn hình login mới*/}
+        <Stack.Screen name="LoginNew" component={LoginNewScreen} />
         {/* Màn hình đăng nhập */}
-        <Stack.Screen name="Login" component={LoginScreen} />
+        {/* <Stack.Screen name="Login" component={LoginScreen} /> */}
 
         {/* Màn hình cho Bếp/Bar */}
         <Stack.Screen name="Kitchen" component={KitchenScreen} />
@@ -29,9 +32,6 @@ export default function App() {
 
         {/*Màn hình sơ đồ bàn */}
         <Stack.Screen name="TableMap" component={TableMapScreen} />
-
-        {/*Màn hình login mới*/}
-        <Stack.Screen name="LoginNew" component={Login} />
       </Stack.Navigator>
     </NavigationContainer>
   );
